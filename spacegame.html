@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Star Catcher</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0a0a1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: Arial;
+      color: white;
+    }
+    h1 { font-size: 24px; margin-bottom: 10px; color: #4ecca3; }
+    #score { font-size: 18px; margin-bottom: 10px; }
+    canvas { border: 2px solid #4ecca3; border-radius: 10px; }
+    #msg { margin-top: 10px; font-size: 14px; color: #aaa; }
+  </style>
+</head>
+<body>
+  <h1>🚀 Star Catcher</h1>
+  <div id="score">Stars: 0</div>
+  <canvas id="c" width="400" height="400"></canvas>
+  <div id="msg">Move mouse left & right to catch stars ⭐</div>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    let stars = [], score = 0;
+    let ship = { x: 200, y: 360, w: 40, h: 20 };
+
+    let bgStars = Array.from({length: 80}, () => ({
+      x: Math.random() * 400,
+      y: Math.random() * 400,
+      r: Math.random() * 1.5,
+      speed: Math.random() * 0.3 + 0.1
+    }));
+
+    canvas.addEventListener('mousemove', e => {
+      let r = canvas.getBoundingClientRect();
+      ship.x = e.clientX - r.left;
+    });
+
+    canvas.addEventListener('touchmove', e => {
+      let r = canvas.getBoundingClientRect();
+      ship.x = e.touches[0].clientX - r.left;
+      e.preventDefault();
+    });
+
+    function spawnStar() {
+      stars.push({
+        x: Math.random() * 360 + 20,
+        y: -10,
+        speed: Math.random() * 1.5 + 0.8,
+        color: ['#ffe066','#4ecca3','#a78bfa','#ffffff'][Math.floor(Math.random()*4)]
+      });
+    }
+
+    function update() {
+      // move bg stars
+      bgStars.forEach(s => {
+        s.y += s.speed;
+        if (s.y > 400) s.y = 0;
+      });
+
+      // move falling stars
+      stars.forEach(s => s.y += s.speed);
+
+      // check catch
+      stars = stars.filter(s => {
+        let caught = s.y >= ship.y - 10 &&
+                     s.x > ship.x - 30 &&
+                     s.x < ship.x + 30;
+        if (caught) {
+          score++;
+          document.getElementById('score').textContent = 'Stars: ' + score;
+        }
+        return s.y < 420 && !caught;
+      });
+    }
+
+    function draw() {
+      // background
+      ctx.fillStyle = '#0a0a1a';
+      ctx.fillRect(0, 0, 400, 400);
+
+      // bg stars
+      bgStars.forEach(s => {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+      });
+
+      // falling stars
+      stars.forEach(s => {
+        ctx.font = '20px Arial';
+        ctx.fillText('⭐', s.x - 10, s.y);
+      });
+
+      // spaceship
+      ctx.fillStyle = '#4ecca3';
+      ctx.beginPath();
+      ctx.moveTo(ship.x, ship.y - 20);
+      ctx.lineTo(ship.x - 25, ship.y + 10);
+      ctx.lineTo(ship.x + 25, ship.y + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // engine glow
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath();
+      ctx.arc(ship.x, ship.y + 10, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    setInterval(spawnStar, 1000);
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
