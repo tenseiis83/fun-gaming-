@@ -5,52 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #0a0a1a;
-      overflow: hidden;
-      font-family: Arial;
-      color: white;
-    }
-    #ui {
-      position: fixed;
-      top: 15px;
-      width: 100%;
-      text-align: center;
-      z-index: 10;
-    }
-    h1 {
-      font-size: 28px;
-      color: #a78bfa;
-      text-shadow: 0 0 20px #a78bfa;
-    }
-    #score {
-      font-size: 22px;
-      color: #ffe066;
-      margin-top: 5px;
-    }
-    #msg {
-      font-size: 13px;
-      color: #aaa;
-      margin-top: 5px;
-    }
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
+    body { background: #0a0a1a; overflow: hidden; font-family: Arial; color: white; }
+    #ui { position: fixed; top: 15px; width: 100%; text-align: center; z-index: 10; }
+    h1 { font-size: 28px; color: #4ecca3; text-shadow: 0 0 20px #4ecca3; }
+    #score { font-size: 22px; color: #ffe066; margin-top: 5px; }
+    #msg { font-size: 13px; color: #aaa; margin-top: 5px; }
+    canvas { display: block; width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
   <div id="ui">
-    <h1>🐙 Star Catcher</h1>
+    <h1>🚀 Star Fighter</h1>
     <div id="score">Stars: 0</div>
-    <div id="msg">Move or touch to catch stars ⭐</div>
+    <div id="msg">Catch ⭐ stars — dodge 🪐 planets!</div>
   </div>
   <canvas id="c"></canvas>
   <script>
     const canvas = document.getElementById('c');
     const ctx = canvas.getContext('2d');
-
     let W = canvas.width = window.innerWidth;
     let H = canvas.height = window.innerHeight;
 
@@ -59,118 +31,240 @@
       H = canvas.height = window.innerHeight;
     });
 
-    let stars = [], score = 0;
+    let stars = [], planets = [], score = 0, gameOver = false;
     let ship = { x: W / 2, y: H * 0.85 };
-    let tentacleAnim = 0;
+    let engineAnim = 0;
 
     let bgStars = Array.from({length: 150}, () => ({
-      x: Math.random() * W,
-      y: Math.random() * H,
-      r: Math.random() * 2,
-      speed: Math.random() * 0.4 + 0.1
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 2, speed: Math.random() * 0.4 + 0.1
     }));
 
-    window.addEventListener('mousemove', e => {
-      ship.x = e.clientX;
-    });
-
+    window.addEventListener('mousemove', e => { if (!gameOver) ship.x = e.clientX; });
     window.addEventListener('touchmove', e => {
-      ship.x = e.touches[0].clientX;
+      if (!gameOver) ship.x = e.touches[0].clientX;
       e.preventDefault();
     }, { passive: false });
 
+    window.addEventListener('click', () => { if (gameOver) restartGame(); });
+    window.addEventListener('touchend', () => { if (gameOver) restartGame(); });
+
+    function restartGame() {
+      stars = []; planets = []; score = 0; gameOver = false;
+      document.getElementById('score').textContent = 'Stars: 0';
+      document.getElementById('msg').textContent = 'Catch ⭐ stars — dodge 🪐 planets!';
+    }
+
+    function getSpeed() {
+      return score >= 50 ? 3.5 + Math.random() * 3 : 1.5 + Math.random() * 2;
+    }
+
     function spawnStar() {
-      stars.push({
-        x: Math.random() * (W - 40) + 20,
-        y: -10,
-        speed: Math.random() * 2.5 + 1,
+      if (gameOver) return;
+      stars.push({ x: Math.random() * (W - 40) + 20, y: -10, speed: getSpeed() });
+    }
+
+    function spawnPlanet() {
+      if (gameOver) return;
+      const colors = ['#e74c3c','#e67e22','#3498db','#2ecc71'];
+      const idx = Math.floor(Math.random() * colors.length);
+      planets.push({
+        x: Math.random() * (W - 60) + 30,
+        y: -30,
+        r: 22 + Math.random() * 14,
+        speed: 1.5 + Math.random() * 2,
+        color: colors[idx],
+        hasRing: idx % 2 === 0
       });
     }
 
-    function drawAlien(x, y) {
-      tentacleAnim += 0.05;
-      const r = 35;
+    function drawJet(x, y) {
+      engineAnim += 0.1;
+      ctx.save();
+      ctx.translate(x, y);
 
-      ctx.shadowColor = '#a78bfa';
-      ctx.shadowBlur = 20;
-
-      // Tentacles
-      for (let i = 0; i < 5; i++) {
-        let tx = x - r * 1.1 + (i * r * 0.55);
-        let wave = Math.sin(tentacleAnim + i) * 7;
-        ctx.strokeStyle = '#7c3aed';
-        ctx.lineWidth = 6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(tx, y + r * 0.4);
-        ctx.quadraticCurveTo(tx + wave, y + r * 0.9, tx, y + r * 1.5);
-        ctx.stroke();
-        // Sucker
-        ctx.fillStyle = '#a78bfa';
-        ctx.beginPath();
-        ctx.arc(tx, y + r * 1.5, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Body
-      ctx.fillStyle = '#7c3aed';
+      // Engine flames
+      const flameSize = 12 + Math.sin(engineAnim) * 5;
+      const gradient = ctx.createRadialGradient(0, 20, 0, 0, 20, flameSize * 2);
+      gradient.addColorStop(0, '#ffffff');
+      gradient.addColorStop(0.3, '#ffe066');
+      gradient.addColorStop(0.7, '#ff6600');
+      gradient.addColorStop(1, 'transparent');
+      ctx.fillStyle = gradient;
       ctx.beginPath();
-      ctx.ellipse(x, y, r, r * 0.75, 0, 0, Math.PI * 2);
+      ctx.ellipse(-12, 22, 6, flameSize, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(12, 22, 6, flameSize, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dome
-      ctx.fillStyle = '#a78bfa';
+      // Main body
+      ctx.shadowColor = '#4ecca3';
+      ctx.shadowBlur = 15;
+      ctx.fillStyle = '#c0c0c0';
       ctx.beginPath();
-      ctx.ellipse(x, y - r * 0.2, r * 0.85, r * 0.65, 0, Math.PI, Math.PI * 2);
+      ctx.moveTo(0, -45);       // nose tip
+      ctx.lineTo(8, -20);
+      ctx.lineTo(10, 15);
+      ctx.lineTo(0, 20);
+      ctx.lineTo(-10, 15);
+      ctx.lineTo(-8, -20);
+      ctx.closePath();
       ctx.fill();
 
-      // Eyes
-      ctx.fillStyle = '#ffe066';
-      ctx.shadowColor = '#ffe066';
+      // Cockpit
+      ctx.fillStyle = '#4ecca3';
+      ctx.shadowColor = '#4ecca3';
       ctx.shadowBlur = 10;
       ctx.beginPath();
-      ctx.arc(x - 11, y - 6, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + 11, y - 6, 7, 0, Math.PI * 2);
+      ctx.ellipse(0, -18, 5, 12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pupils
-      ctx.fillStyle = '#1a0030';
+      // Left wing
+      ctx.fillStyle = '#888';
       ctx.shadowBlur = 0;
       ctx.beginPath();
-      ctx.arc(x - 11, y - 6, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + 11, y - 6, 3, 0, Math.PI * 2);
+      ctx.moveTo(-10, 5);
+      ctx.lineTo(-45, 25);
+      ctx.lineTo(-40, 35);
+      ctx.lineTo(-10, 18);
+      ctx.closePath();
       ctx.fill();
 
-      // Smile
+      // Right wing
+      ctx.beginPath();
+      ctx.moveTo(10, 5);
+      ctx.lineTo(45, 25);
+      ctx.lineTo(40, 35);
+      ctx.lineTo(10, 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Left tail fin
+      ctx.fillStyle = '#666';
+      ctx.beginPath();
+      ctx.moveTo(-8, 12);
+      ctx.lineTo(-22, 22);
+      ctx.lineTo(-18, 28);
+      ctx.lineTo(-8, 20);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right tail fin
+      ctx.beginPath();
+      ctx.moveTo(8, 12);
+      ctx.lineTo(22, 22);
+      ctx.lineTo(18, 28);
+      ctx.lineTo(8, 20);
+      ctx.closePath();
+      ctx.fill();
+
+      // Wing stripes
+      ctx.strokeStyle = '#4ecca3';
+      ctx.lineWidth = 1.5;
+      ctx.shadowColor = '#4ecca3';
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.moveTo(-15, 10);
+      ctx.lineTo(-38, 27);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(15, 10);
+      ctx.lineTo(38, 27);
+      ctx.stroke();
+
+      // Body stripe
       ctx.strokeStyle = '#ffe066';
       ctx.lineWidth = 2;
-      ctx.shadowBlur = 0;
+      ctx.shadowColor = '#ffe066';
+      ctx.shadowBlur = 5;
       ctx.beginPath();
-      ctx.arc(x, y + 5, 8, 0.2, Math.PI - 0.2);
+      ctx.moveTo(-6, -10);
+      ctx.lineTo(-6, 15);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(6, -10);
+      ctx.lineTo(6, 15);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPlanet(p) {
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 15;
+
+      if (p.hasRing) {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, p.r * 1.7, p.r * 0.4, -0.3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.beginPath();
+      ctx.arc(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function drawGameOver() {
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff4444';
+      ctx.font = 'bold 52px Arial';
+      ctx.shadowColor = '#ff4444';
+      ctx.shadowBlur = 20;
+      ctx.fillText('💥 GAME OVER!', W / 2, H / 2 - 40);
+
+      ctx.fillStyle = '#ffe066';
+      ctx.font = '28px Arial';
+      ctx.shadowBlur = 0;
+      ctx.fillText('Score: ' + score, W / 2, H / 2 + 10);
+
+      ctx.fillStyle = '#4ecca3';
+      ctx.font = '20px Arial';
+      ctx.fillText('Tap or click to play again 🚀', W / 2, H / 2 + 55);
+      ctx.textAlign = 'left';
     }
 
     function update() {
+      if (gameOver) return;
+
       bgStars.forEach(s => {
         s.y += s.speed;
         if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
       });
 
       stars.forEach(s => s.y += s.speed);
+      planets.forEach(p => p.y += p.speed);
 
       stars = stars.filter(s => {
-        let caught = s.y >= ship.y - 20 &&
-                     s.x > ship.x - 45 &&
-                     s.x < ship.x + 45;
+        let caught = s.y >= ship.y - 25 && s.x > ship.x - 50 && s.x < ship.x + 50;
         if (caught) {
           score++;
           document.getElementById('score').textContent = 'Stars: ' + score;
+          if (score === 50) document.getElementById('msg').textContent = '🔥 Speed up! Dodge the planets!';
         }
         return s.y < H + 20 && !caught;
+      });
+
+      planets = planets.filter(p => {
+        let dx = p.x - ship.x;
+        let dy = p.y - ship.y;
+        let dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < p.r + 28) { gameOver = true; return false; }
+        return p.y < H + 50;
       });
     }
 
@@ -178,7 +272,6 @@
       ctx.fillStyle = '#0a0a1a';
       ctx.fillRect(0, 0, W, H);
 
-      // Background stars
       bgStars.forEach(s => {
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -186,17 +279,20 @@
         ctx.fill();
       });
 
-      // Falling stars
+      planets.forEach(drawPlanet);
+
       stars.forEach(s => {
         ctx.font = '24px Arial';
         ctx.fillText('⭐', s.x - 12, s.y);
       });
 
-      // Draw alien
-      drawAlien(ship.x, ship.y);
+      drawJet(ship.x, ship.y);
+
+      if (gameOver) drawGameOver();
     }
 
     setInterval(spawnStar, 800);
+    setInterval(spawnPlanet, 2500);
 
     function loop() {
       update();
